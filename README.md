@@ -25,12 +25,12 @@ It consists of two separate web applications backed by one modular API and two p
 
 | Deliverable | Type | Link |
 | :--- | :--- | :--- |
-| **Proposal (Presentation)** | PowerPoint | [Yonko Labs – E-Voting System Proposal.pptx](https://github.com/thrill4N/yonko-labs-dec-evoting/blob/Docs/Yonko%20Labs%20%E2%80%93%20E-Voting%20System%20Proposal.pptx) |
-| **Technology Stack** | PDF | [DEC E-Voting System — Tech Stack Rationale.pdf](https://github.com/thrill4N/yonko-labs-dec-evoting/blob/Docs/docs/DEC%20E-Voting%20System%20%E2%80%94%20Tech%20Stack%20Rationale.pdf) |
-| **Software Requirements Document** | Word document | [E-Voting System – System Requirements Document.docx](https://github.com/thrill4N/yonko-labs-dec-evoting/blob/Docs/E-Voting%20System%20%E2%80%93%20System%20Requirements%20Document.docx) |
-| **Architecture Diagram** | JPG | [System Architecture](https://github.com/thrill4N/yonko-labs-dec-evoting/blob/Docs/docs/system%20archicture.jpg) |
-| **Database ERD** | PDF | [Database ERD](https://github.com/thrill4N/yonko-labs-dec-evoting/blob/Docs/docs/database%20erd.drawio.pdf) |
-| **UML Diagram** | JPG | [UML Diagram](https://github.com/thrill4N/yonko-labs-dec-evoting/blob/Docs/docs/uml.jpg) |
+| **Proposal (Presentation)** | PowerPoint | [Yonko Labs – E-Voting System Proposal.pptx](./Yonko%20Labs%20%E2%80%93%20E-Voting%20System%20Proposal.pptx) |
+| **Technology Stack** | PDF | [DEC E-Voting System — Tech Stack Rationale.pdf](./docs/DEC%20E-Voting%20System%20%E2%80%94%20Tech%20Stack%20Rationale.pdf) |
+| **Software Requirements Document** | Word document | [E-Voting System – System Requirements Document.docx](./E-Voting%20System%20%E2%80%93%20System%20Requirements%20Document.docx) |
+| **Architecture Diagram** | JPG | [System Architecture](./docs/system%20archicture.jpg) |
+| **Database ERD** | PDF | [Database ERD](./docs/database%20erd.drawio.pdf) |
+| **UML Diagram** | JPG | [UML Diagram](./docs/uml.jpg) |
 ---
 
 ## Technology Stack
