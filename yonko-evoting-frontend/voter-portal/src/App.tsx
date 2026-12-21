@@ -9,9 +9,11 @@ import { BallotScreen } from './screens/BallotScreen';
 import { ConfirmScreen } from './screens/ConfirmScreen';
 import { DoneScreen } from './screens/DoneScreen';
 import { RetryScreen } from './screens/RetryScreen';
+import { ModeScreen } from './screens/ModeScreen';
 
 type Screen =
   | { name: 'setup' }
+  | { name: 'mode' }
   | { name: 'enterId' }
   | { name: 'rejected'; reason: RejectionReason }
   | { name: 'ballot' }
@@ -41,7 +43,7 @@ function loadSession(): TerminalSession | null {
 
 export default function App() {
   const [session, setSession] = useState<TerminalSession | null>(loadSession);
-  const [screen, setScreen] = useState<Screen>(session ? { name: 'enterId' } : { name: 'setup' });
+  const [screen, setScreen] = useState<Screen>(session ? { name: 'mode' } : { name: 'setup' });
   const [ballot, setBallot] = useState<Ballot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export default function App() {
       /* storage unavailable: the terminal still works until reload */
     }
     setSession(s);
-    setScreen({ name: 'enterId' });
+    setScreen({ name: 'mode' });
   }
 
   async function handleCheckIn(idNumber: string) {
@@ -113,8 +115,11 @@ export default function App() {
     case 'setup':
       body = <SetupScreen onReady={handleSetup} />;
       break;
+    case 'mode':
+      body = <ModeScreen province={session!.province} onCastVotes={resetForNextVoter} />;
+      break;
     case 'enterId':
-      body = <EnterIdScreen busy={busy} error={error} onSubmit={handleCheckIn} />;
+      body = <EnterIdScreen busy={busy} error={error} onSubmit={handleCheckIn} onMenu={() => setScreen({ name: 'mode' })} />;
       break;
     case 'rejected':
       body = <RejectedScreen reason={screen.reason} province={session!.province} onBack={resetForNextVoter} />;
