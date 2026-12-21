@@ -43,7 +43,7 @@ export function SetupScreen({ onReady }: { onReady: (session: TerminalSession) =
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" type="submit" disabled={busy}>
-        {busy ? 'Checking…' : 'Save and open voting'}
+        {busy ? 'Checking…' : 'Save and continue'}
       </button>
       <p className="hint">Every change is written to the audit log.</p>
     </form>

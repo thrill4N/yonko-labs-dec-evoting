@@ -4,9 +4,11 @@ interface Props {
   busy: boolean;
   error: string | null;
   onSubmit: (idNumber: string) => void;
+  /** Back to the official's menu (Cast vote / View analytics). */
+  onMenu: () => void;
 }
 
-export function EnterIdScreen({ busy, error, onSubmit }: Props) {
+export function EnterIdScreen({ busy, error, onSubmit, onMenu }: Props) {
   // Kept as a string so IDs that start with 0 keep their leading zero.
   const [idNumber, setIdNumber] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export function EnterIdScreen({ busy, error, onSubmit }: Props) {
       <button className="btn primary" type="submit" disabled={busy}>
         {busy ? 'Checking…' : 'Continue'}
       </button>
+      <button className="link-btn" type="button" onClick={onMenu}>Official menu</button>
     </form>
   );
 }
