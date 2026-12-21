@@ -1,0 +1,32 @@
+import type { Province, RejectionReason } from '../types';
+
+// Plain-language reasons (FR-1.3). The wrong-province message does not say
+// where the ID is registered, so typing someone else's ID reveals nothing.
+const MESSAGES: Record<RejectionReason, (p: Province) => { title: string; body: string }> = {
+  not_registered: () => ({
+    title: 'This ID number is not on the voter register',
+    body: 'Check the number with the polling official. You can try again.',
+  }),
+  already_voted: () => ({
+    title: 'This ID has already been used to vote',
+    body: 'Each registered voter can vote once. Please speak to the polling official.',
+  }),
+  wrong_province: (p) => ({
+    title: 'You can’t vote at this terminal',
+    body: `This ID is not registered in ${p}. Please vote at a terminal in the province where you are registered.`,
+  }),
+};
+
+export function RejectedScreen({ reason, province, onBack }: { reason: RejectionReason; province: Province; onBack: () => void }) {
+  const { title, body } = MESSAGES[reason](province);
+  return (
+    <div className="card">
+      <span className="alert-icon" aria-hidden="true">!</span>
+      <h1 tabIndex={-1}>{title}</h1>
+      <p className="lead">{body}</p>
+      <button className="btn primary" type="button" onClick={onBack}>
+        Back to start
+      </button>
+    </div>
+  );
+}

@@ -1,0 +1,79 @@
+:root {
+  --ink: #14213d;
+  --soft: #4a5568;
+  --line: #c9ccd3;
+  --bg: #f4f2ec;
+  --card: #ffffff;
+  --accent: #b4580f;
+  --danger: #a32d2d;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { margin: 0; font-size: 30px; line-height: 1.2; }
+h1:focus { outline: none; }
+p { margin: 0; }
+
+.terminal { min-height: 100vh; display: flex; flex-direction: column; }
+.terminal-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 14px 24px; background: var(--card); border-bottom: 2px solid var(--line);
+}
+.brand { font-weight: 700; font-size: 18px; }
+.province-chip { font-weight: 600; font-size: 16px; border: 2px solid var(--ink); border-radius: 8px; padding: 6px 14px; }
+.province-chip.unset { border-style: dashed; color: var(--soft); border-color: var(--line); }
+.terminal-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; gap: 16px; }
+
+.card {
+  width: 100%; max-width: 560px; background: var(--card); border: 2px solid var(--ink); border-radius: 14px;
+  padding: 32px; display: flex; flex-direction: column; gap: 18px;
+}
+.card.center { align-items: center; text-align: center; }
+.wide { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 18px; }
+.eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+.lead { font-size: 18px; line-height: 1.5; }
+.hint { font-size: 15px; color: var(--soft); }
+.error { color: var(--danger); font-weight: 600; font-size: 15px; }
+.status { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+
+.field { display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: 600; }
+.field input, .field select {
+  height: 56px; border: 2px solid var(--line); border-radius: 10px; padding: 0 14px;
+  font: inherit; font-weight: 400; font-size: 18px; background: #fff; color: var(--ink);
+}
+.field input:focus, .field select:focus { outline: 3px solid var(--accent); outline-offset: 1px; border-color: var(--ink); }
+.id-input { font-size: 26px !important; letter-spacing: 0.1em; }
+
+.btn {
+  min-height: 56px; padding: 0 22px; border-radius: 10px; border: 2px solid var(--ink); background: #fff;
+  color: var(--ink); font: inherit; font-weight: 700; font-size: 17px; cursor: pointer; flex: 1;
+}
+.btn.primary { background: var(--ink); color: #fff; }
+.btn:disabled { opacity: 0.6; cursor: progress; }
+.btn:focus-visible, .party-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+
+.party-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 640px) { .party-grid { grid-template-columns: 1fr; } }
+.party-card {
+  display: flex; align-items: center; gap: 20px; min-height: 120px; padding: 18px 20px; text-align: left;
+  background: #fff; border: 2px solid var(--ink); border-left-width: 12px; border-radius: 14px; cursor: pointer;
+  font: inherit; color: var(--ink);
+}
+.party-card:hover { background: #faf8f3; }
+.party-name { font-size: 24px; font-weight: 700; }
+.symbol { border-radius: 10px; flex-shrink: 0; object-fit: contain; }
+.symbol.placeholder { display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 34px; font-weight: 800; }
+.chosen { display: flex; align-items: center; gap: 18px; border: 2px solid var(--ink); border-left-width: 12px; border-radius: 12px; padding: 16px; font-size: 26px; }
+
+.alert-icon {
+  width: 56px; height: 56px; border-radius: 28px; border: 3px solid var(--danger); color: var(--danger);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800;
+}
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--ink); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+.demo-banner { font-size: 13px; color: var(--soft); border: 1px dashed var(--line); border-radius: 8px; padding: 6px 12px; }
