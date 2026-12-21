@@ -1,0 +1,42 @@
+name: Frontend CI
+
+on:
+  push:
+    paths:
+      - "yonko-evoting-frontend/**"
+      - ".github/workflows/frontend.yml"
+  pull_request:
+    paths:
+      - "yonko-evoting-frontend/**"
+      - ".github/workflows/frontend.yml"
+
+jobs:
+  build:
+    name: Type-check and build both apps
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yonko-evoting-frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            yonko-evoting-frontend/voter-portal/package-lock.json
+            yonko-evoting-frontend/analyst-dashboard/package-lock.json
+
+      - name: Install dependencies
+        run: npm run install:all
+
+      # Runs tsc and vite build for each app, then combines them into one site.
+      - name: Build combined site
+        run: npm run build
+
+      - name: Upload the built site
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: yonko-evoting-frontend/dist
