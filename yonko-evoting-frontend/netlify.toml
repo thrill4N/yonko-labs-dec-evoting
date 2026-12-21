@@ -1,0 +1,17 @@
+# Set the site's base directory to yonko-evoting-frontend in Netlify.
+[build]
+  command = "npm run install:all && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[[redirects]]
+  from = "/analytics/*"
+  to = "/analytics/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

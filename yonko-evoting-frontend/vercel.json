@@ -1,0 +1,9 @@
+{
+  "installCommand": "npm run install:all",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/analytics/:path*", "destination": "/analytics/index.html" },
+    { "source": "/:path*", "destination": "/index.html" }
+  ]
+}

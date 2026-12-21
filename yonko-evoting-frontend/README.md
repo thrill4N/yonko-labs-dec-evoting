@@ -6,7 +6,7 @@ Two separate React + TypeScript (Vite) apps:
 
 | Folder | App | Dev port | Screens |
 |---|---|---|---|
-| `voter-portal/` | Voting terminal used at the polling station | 5173 | Terminal setup, Enter ID, Rejected, Ballot, Confirm, Retry, Done |
+| `voter-portal/` | Voting terminal used at the polling station | 5173 | Terminal setup, Official menu, Enter ID, Rejected, Ballot, Confirm, Retry, Done |
 | `analyst-dashboard/` | Results dashboard for analysts (Recharts) | 5174 | Sign-in, National overview, Province view, Audit & integrity |
 
 ## Run
@@ -23,6 +23,27 @@ npm run dev
 `npm run build` type-checks and builds to `dist/`.
 
 Set `VITE_USE_MOCK=false` to talk to the FastAPI backend. In dev, Vite proxies `/api` to `http://localhost:8000`, so the backend should serve its routes under `/api` (or change `VITE_API_BASE`).
+
+## One link for both apps
+
+The two apps are still separate builds, so a voter's browser never downloads analyst code, but they deploy together on one domain:
+
+- `/`: Voter Portal. The polling official sets the province and PIN, then picks **Cast vote** or **View analytics**. "Official menu" on the Enter ID screen returns to that choice.
+- `/analytics/`: Analyst Dashboard (its own sign-in still applies).
+
+From this folder:
+
+```bash
+npm run install:all   # installs both apps
+npm run build         # builds both, then combines them into dist/
+npm run preview       # serves dist/ on http://localhost:4173 like the host will
+```
+
+**Vercel:** import the repo, set Root Directory to `yonko-evoting-frontend`. `vercel.json` already sets the install and build commands, the `dist` output and the page-refresh rewrites.
+**Netlify:** set Base directory to `yonko-evoting-frontend`; `netlify.toml` does the rest.
+Set `VITE_USE_MOCK=false` and `VITE_API_BASE=<backend URL>` in the host's environment variables once the backend is live.
+
+In development each app runs on its own port (5173 and 5174) and the menu links point there automatically. GitHub Actions (`.github/workflows/frontend.yml`) runs the same combined build on every push that touches this folder.
 
 ## Demo inputs (mock mode)
 

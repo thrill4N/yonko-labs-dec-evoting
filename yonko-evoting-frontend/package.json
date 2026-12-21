@@ -1,0 +1,10 @@
+{
+  "name": "yonko-evoting-frontend",
+  "private": true,
+  "description": "Builds the Voter Portal (at /) and the Analyst Dashboard (at /analytics/) into one dist folder, so both apps share a single deployment link.",
+  "scripts": {
+    "install:all": "npm --prefix voter-portal ci && npm --prefix analyst-dashboard ci",
+    "build": "npm --prefix voter-portal run build && npm --prefix analyst-dashboard run build && node scripts/combine.mjs",
+    "preview": "node scripts/preview.mjs"
+  }
+}
