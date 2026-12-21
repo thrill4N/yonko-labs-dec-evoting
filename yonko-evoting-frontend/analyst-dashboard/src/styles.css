@@ -104,3 +104,4 @@ a { color: var(--navy); font-weight: 600; }
   .sidebar { position: static; height: auto; }
   .content { padding: 20px 16px; }
 }
+.back-link { font-size: 13px; color: var(--soft); font-weight: 500; }

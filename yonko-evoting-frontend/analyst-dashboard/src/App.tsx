@@ -9,7 +9,7 @@ import { AuditPage } from './pages/AuditPage';
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
