@@ -80,7 +80,7 @@ docker compose up -d registry-db       # or set TEST_ADMIN_URL to any superuser 
 pytest -q
 ```
 
-They cover the SRD's quality requirements: 20 simultaneous check-ins with one ID give exactly 1 success and 19 rejections. Expired, altered and reused tokens are rejected. Sending the same ballot 10 times stores one ballot. All rejection reasons are tested, as are IDs with leading zeros. They also check that terminal and analyst credentials can't open each other's routes and that the analyst lockout works. Editing one audit row breaks the chain. Reconciliation is checked, the analytics role can read only aggregates, and RLS is on for every table. CI runs them on every push (`.github/workflows/ci.yml`), then starts the full Docker stack and runs `scripts/smoke_test.py` against it.
+They cover the SRD's quality requirements: 20 simultaneous check-ins with one ID give exactly 1 success and 19 rejections. Expired, altered and reused tokens are rejected. Sending the same ballot 10 times stores one ballot. All rejection reasons are tested, as are IDs with leading zeros. They also check that terminal and analyst credentials can't open each other's routes and that the analyst lockout works. Editing one audit row breaks the chain. Reconciliation is checked, the analytics role can read only aggregates, and RLS is on for every table. CI runs them on every push that changes the backend (`.github/workflows/backend.yml`), then starts the full Docker stack and runs `scripts/smoke_test.py` against it.
 
 ## How the rules are enforced
 

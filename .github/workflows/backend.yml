@@ -1,17 +1,23 @@
-name: BackEndCI
+name: Backend CI
 
 on:
   push:
+    paths:
+      - "yonko-evoting-backend/**"
+      - ".github/workflows/backend.yml"
   pull_request:
+    paths:
+      - "yonko-evoting-backend/**"
+      - ".github/workflows/backend.yml"
   workflow_dispatch:
 
 # Stop an older run on the same branch when a new commit is pushed.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: backend-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  backend-tests:
+  tests:
     name: Backend tests
     runs-on: ubuntu-latest
     defaults:
@@ -44,39 +50,10 @@ jobs:
       - name: Run tests
         run: pytest -q
 
-  frontend-build:
-    name: Frontend build
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: yonko-evoting-frontend
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: |
-            yonko-evoting-frontend/voter-portal/package-lock.json
-            yonko-evoting-frontend/analyst-dashboard/package-lock.json
-
-      - name: Install dependencies
-        run: npm run install:all
-
-      # Type-checks and builds both apps, then joins them into one site.
-      - name: Build
-        run: npm run build
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dist
-          path: yonko-evoting-frontend/dist
-
   end-to-end:
     name: Docker stack end-to-end
     runs-on: ubuntu-latest
-    needs: backend-tests
+    needs: tests
     defaults:
       run:
         working-directory: yonko-evoting-backend

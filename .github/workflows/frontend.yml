@@ -9,6 +9,12 @@ on:
     paths:
       - "yonko-evoting-frontend/**"
       - ".github/workflows/frontend.yml"
+  workflow_dispatch:
+
+# Stop an older run on the same branch when a new commit is pushed.
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
