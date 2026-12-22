@@ -1,4 +1,4 @@
-import type { CastResult, CheckInResult, PartyId, Province, RejectionReason, TerminalSession } from '../types';
+import type { CastResult, CheckInResult, ElectionState, FinalResults, PartyId, Province, RejectionReason, TerminalSession } from '../types';
 import { mockApi } from './mock';
 
 /**
@@ -10,6 +10,10 @@ export interface VoterApi {
   checkIn(session: TerminalSession, idNumber: string): Promise<CheckInResult>;
   castBallot(session: TerminalSession, ballotToken: string, party: PartyId): Promise<CastResult>;
   reportLostToken(session: TerminalSession): Promise<void>;
+  /** Public: whether voting is open, so every station follows the same switch. */
+  electionStatus(): Promise<ElectionState>;
+  /** Public once voting has closed (the server refuses it before then). */
+  finalResults(): Promise<FinalResults>;
 }
 
 export class ApiError extends Error {
@@ -72,6 +76,18 @@ const httpApi: VoterApi = {
   async reportLostToken(session) {
     // Province and time only: never the voter's ID or the token.
     await post('/audit/lost-token', {}, session.terminalToken).catch(() => undefined);
+  },
+
+  async electionStatus() {
+    const res = await fetch(`${BASE}/election/status`);
+    if (!res.ok) throw new ApiError('Could not read the election status.', res.status);
+    return (await res.json()) as ElectionState;
+  },
+
+  async finalResults() {
+    const res = await fetch(`${BASE}/results/final`);
+    if (!res.ok) throw new ApiError('Final results are not available yet.', res.status);
+    return (await res.json()) as FinalResults;
   },
 };
 
