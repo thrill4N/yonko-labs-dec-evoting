@@ -34,7 +34,7 @@ It consists of two separate web applications backed by one modular API and two p
 
 | Deliverable | Type | Link |
 | :--- | :--- | :--- |
-| **Proposal (Presentation)** | PowerPoint | [Yonko Labs – E-Voting System Proposal.pptx](https://drive.google.com/file/d/1RLTJ_F6g5pPW-J3cs4nR_d7X2M0uytpk/view?usp=drive_link) |
+| **Proposal (Presentation)** | PowerPoint | [Yonko Labs – E-Voting System Proposal.pptx](https://drive.google.com/file/d/1svPDBUdVI7QW0_rB1cNxmOkgM3qcGoo-/view?usp=drive_link) |
 | **Technology Stack** | PDF | [DEC E-Voting System — Tech Stack Rationale.pdf](https://drive.google.com/file/d/15nE4uzpDhRpOVihwX5wYNPSCPMG7A9pd/view?usp=drive_link) |
 | **Software Requirements Document** | Word document | [E-Voting System – System Requirements Document.docx](https://drive.google.com/file/d/1tp8ag81tlMt_85Bk1x6PJADZIjIcusiT/view?usp=drive_link) |
 | **Architecture Diagram** | JPG | [System Architecture](https://drive.google.com/file/d/1lEFYkUW0pwmoYn04TmnFcqhzXdeuVJ0o/view?usp=drive_link) |
