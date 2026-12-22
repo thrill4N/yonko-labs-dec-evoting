@@ -24,7 +24,36 @@ export function AuditPage() {
   const [verifying, setVerifying] = useState(false);
 
   useEffect(() => {
-    api.audit().then(setReport).catch(() => setError('Couldn’t load the audit report.'));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () =>
+      api
+        .audit()
+        .then((r) => {
+          if (cancelled) return;
+          setReport(r);
+          setError(null);
+        })
+        .catch(() => !cancelled && setError('Couldn’t load the audit report.'));
+    load();
+    // Reload when the audit log changes (votes, check-ins, sign-ins...).
+    // Wait a moment so a burst of changes causes one reload, not many.
+    const stop = api.subscribe({
+      audit: () => {
+        clearTimeout(timer);
+        timer = setTimeout(load, 300);
+      },
+      // Reconciliation counts change with every vote.
+      totals: () => {
+        clearTimeout(timer);
+        timer = setTimeout(load, 300);
+      },
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      stop();
+    };
   }, []);
 
   async function verify() {

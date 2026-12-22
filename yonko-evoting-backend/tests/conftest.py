@@ -45,6 +45,7 @@ os.environ.update({
     "RATE_LIMIT_CHECKIN": "0",
     "RATE_LIMIT_LOGIN": "0",
     "RATE_LIMIT_TERMINAL_SETUP": "0",
+    "CHECKIN_LOCK_TIMEOUT_MS": "1000",
 })
 
 from app import migrate, seed  # noqa: E402

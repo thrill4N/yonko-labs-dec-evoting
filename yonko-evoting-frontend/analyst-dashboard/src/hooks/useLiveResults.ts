@@ -12,16 +12,17 @@ export function useLiveResults() {
     let cancelled = false;
     api
       .results()
-      .then((r) => !cancelled && setResults(r))
+      // Keep live totals if they arrived first: they are newer.
+      .then((r) => !cancelled && setResults((prev) => prev ?? r))
       .catch(() => !cancelled && setError('Couldn’t load the results. Retrying…'));
-    const stop = api.subscribe(
-      (r) => {
+    const stop = api.subscribe({
+      totals: (r) => {
         if (cancelled) return;
         setResults(r);
         setError(null);
       },
-      (ok) => !cancelled && setLive(ok),
-    );
+      status: (ok) => !cancelled && setLive(ok),
+    });
     return () => {
       cancelled = true;
       stop();

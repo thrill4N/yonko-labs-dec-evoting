@@ -136,7 +136,7 @@ async def results_stream(
     analyst: AnalystSession = Depends(require_analyst),
     pools: Pools = Depends(get_pools),
 ):
-    """Live totals using Server-Sent Events."""
+    """Live updates using Server-Sent Events: totals, audit log changes and the election switch."""
     broadcaster = request.app.state.broadcaster
     heartbeat = get_settings().sse_heartbeat_seconds
 
@@ -144,11 +144,15 @@ async def results_stream(
         queue = broadcaster.subscribe()
         try:
             yield "retry: 3000\n\n"
-            yield _sse("totals", broadcaster.latest or await build_results(pools))
+            # Send the newest data straight away, so the page never starts out of date.
+            yield _sse("totals", broadcaster.latest.get("totals") or await build_results(pools))
+            for name in ("election", "audit"):
+                if name in broadcaster.latest:
+                    yield _sse(name, broadcaster.latest[name])
             while not await request.is_disconnected() and time.time() < analyst.expires_at:
                 try:
-                    data = await asyncio.wait_for(queue.get(), timeout=heartbeat)
-                    yield _sse("totals", data)
+                    event, data = await asyncio.wait_for(queue.get(), timeout=heartbeat)
+                    yield _sse(event, data)
                 except asyncio.TimeoutError:
                     yield ": keep-alive\n\n"
         finally:
@@ -187,10 +191,13 @@ async def audit_verify(analyst: AnalystSession = Depends(require_analyst), pools
 
 
 @router.post("/election/open")
-async def election_open(analyst: AnalystSession = Depends(require_analyst), pools: Pools = Depends(get_pools)):
+async def election_open(
+    request: Request, analyst: AnalystSession = Depends(require_analyst), pools: Pools = Depends(get_pools)
+):
     state = await election.transition(pools.registry, "open", analyst.analyst_id)
     if state is None:
         return JSONResponse(status_code=409, content={"detail": "Voting can only be opened once, before it starts."})
+    request.app.state.broadcaster.publish("election", state)  # tell other dashboards now
     return state
 
 
@@ -202,7 +209,9 @@ async def election_close(
     if state is None:
         return JSONResponse(status_code=409, content={"detail": "Voting can only be closed while it is open."})
     # Send the final totals now and write a closing checkpoint.
+    broadcaster = request.app.state.broadcaster
+    broadcaster.publish("election", state)
     await publish_now(pools)
-    request.app.state.broadcaster.publish(await build_results(pools))
+    broadcaster.publish("totals", await build_results(pools))
     await write_checkpoint(pools, reason="voting closed")
     return state

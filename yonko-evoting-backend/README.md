@@ -86,7 +86,7 @@ They cover the SRD's quality requirements: 20 simultaneous check-ins with one ID
 
 | Rule | Where |
 |---|---|
-| One vote per person | `UPDATE voter SET has_voted = true WHERE id_hmac = … AND province_code = … AND has_voted = false` ([app/routers/voting.py](app/routers/voting.py)). One statement, so concurrent requests can't both win. A trigger stops anyone un-marking a voter. |
+| One vote per person | Check-in locks the voter's row with `SELECT … FOR UPDATE` inside one transaction ([app/routers/voting.py](app/routers/voting.py)). If two terminals send the same ID at once, the second waits for the first to commit, then sees it has already voted. Different IDs lock different rows and never wait for each other. A waiting request gives up after `CHECKIN_LOCK_TIMEOUT_MS` (default 5 s) with `503`, saving nothing. The `UPDATE` still requires `has_voted = false` as a second guard, and a trigger stops anyone un-marking a voter. |
 | One ballot per token | `UNIQUE (token_nonce)` + `INSERT … ON CONFLICT DO NOTHING`. Ballot and tally update commit in one transaction. Re-sending the same ballot is answered "recorded". Reusing a token for a different party gets `409`. |
 | Ballot can't be traced to a voter | Separate databases. The ballot row has no timestamp or voter data, and its UUID is random. Tallies reach analysts in batches (`published_votes`, every `PUBLISH_INTERVAL_SECONDS`), so the dashboard can't be used to time a ballot. |
 | Voting window | The `election_state` row is read `FOR SHARE` during check-in, so a close waits for in-flight check-ins. Triggers allow only `not_open → open → closed`. A token issued before closing can still be cast until it expires (default 3 min). |

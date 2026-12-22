@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import JSONResponse
+from psycopg.errors import LockNotAvailable
 
 from .. import audit
 from ..config import get_settings
@@ -76,44 +77,56 @@ async def checkin(
     pools: Pools = Depends(get_pools),
 ):
     """Check the voter can vote, mark them as voted, and give a ballot token."""
-    limiter.check("checkin", request, get_settings().rate_limit_checkin)
+    settings = get_settings()
+    limiter.check("checkin", request, settings.rate_limit_checkin)
     id_hmac = hash_voter_id(body.idNumber)
 
-    async with pools.registry.connection() as conn, conn.transaction():
-        state = await read_state(conn, lock=True)
-        if state["status"] == "not_open":
-            return _reject(409, "voting_not_open")
-        if state["status"] == "closed":
-            return _reject(409, "voting_closed")
+    try:
+        async with pools.registry.connection() as conn, conn.transaction():
+            state = await read_state(conn, lock=True)
+            if state["status"] == "not_open":
+                return _reject(409, "voting_not_open")
+            if state["status"] == "closed":
+                return _reject(409, "voting_closed")
 
-        # This one statement stops double voting. If the same ID is sent many
-        # times at once, only one request can change has_voted from false to true.
-        cur = await conn.execute(
-            """
-            UPDATE voter
-               SET has_voted = true
-             WHERE id_hmac = %s
-               AND province_code = %s
-               AND has_voted = false
-            """,
-            (id_hmac, terminal.province),
-        )
-        if cur.rowcount == 1:
-            accepted = True
-        else:
-            accepted = False
-            cur = await conn.execute("SELECT province_code, has_voted FROM voter WHERE id_hmac = %s", (id_hmac,))
+            # Don't wait forever if another terminal is holding this voter's row.
+            await conn.execute(f"SET LOCAL lock_timeout = {int(settings.checkin_lock_timeout_ms)}")
+
+            # Transactional lock on this voter's row, held until we commit.
+            # If two terminals send the same ID at the same time, the second one
+            # waits here until the first has finished, then sees has_voted = true.
+            # Different IDs lock different rows, so they never wait for each other.
+            cur = await conn.execute(
+                "SELECT province_code, has_voted FROM voter WHERE id_hmac = %s FOR UPDATE",
+                (id_hmac,),
+            )
             voter = await cur.fetchone()
+
+            accepted = False
             if voter is None:
                 reason, code = "not_registered", 403
             elif voter["has_voted"]:
                 reason, code = "already_voted", 409
-            else:
+            elif voter["province_code"] != terminal.province:
                 reason, code = "wrong_province", 403
-            # Log only the province and reason, never the ID.
-            await audit.append(conn, "checkin_rejected",
-                               f"Check-in rejected in {terminal.province}: {reason.replace('_', ' ')}",
-                               province=terminal.province, reason=reason)
+            else:
+                # We hold the lock, so this always succeeds. The has_voted check
+                # stays as a second guard against double voting.
+                cur = await conn.execute(
+                    "UPDATE voter SET has_voted = true WHERE id_hmac = %s AND has_voted = false",
+                    (id_hmac,),
+                )
+                accepted = cur.rowcount == 1
+                reason, code = "already_voted", 409
+
+            if not accepted:
+                # Log only the province and reason, never the ID.
+                await audit.append(conn, "checkin_rejected",
+                                   f"Check-in rejected in {terminal.province}: {reason.replace('_', ' ')}",
+                                   province=terminal.province, reason=reason)
+    except LockNotAvailable:
+        # The transaction was rolled back, so nothing was saved. Safe to try again.
+        return JSONResponse(status_code=503, content={"detail": "This ID is being checked at another terminal. Try again."})
 
     if not accepted:
         return _reject(code, reason)

@@ -10,7 +10,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from . import audit
+from . import audit, election
 from .db import Pools
 from .schemas import PARTIES, PROVINCES
 
@@ -83,30 +83,37 @@ def reconciliation_gaps(rows: list[dict[str, Any]]) -> list[str]:
     return gaps
 
 
+Event = tuple[str, Any]  # (event name, data)
+
+
 class Broadcaster:
-    """Sends the newest totals to every open dashboard."""
+    """Sends live events to every open dashboard.
+
+    Events: "totals" (vote counts), "audit" (the audit log has a new entry)
+    and "election" (voting opened or closed).
+    """
 
     def __init__(self) -> None:
-        self._queues: set[asyncio.Queue[dict[str, Any]]] = set()
-        self.latest: dict[str, Any] | None = None
+        self._queues: set[asyncio.Queue[Event]] = set()
+        self.latest: dict[str, Any] = {}  # newest data for each event, sent to new dashboards
 
-    def subscribe(self) -> asyncio.Queue[dict[str, Any]]:
-        q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1)
+    def subscribe(self) -> asyncio.Queue[Event]:
+        q: asyncio.Queue[Event] = asyncio.Queue(maxsize=32)
         self._queues.add(q)
         return q
 
-    def unsubscribe(self, q: asyncio.Queue[dict[str, Any]]) -> None:
+    def unsubscribe(self, q: asyncio.Queue[Event]) -> None:
         self._queues.discard(q)
 
-    def publish(self, results: dict[str, Any]) -> None:
-        self.latest = results
+    def publish(self, event: str, data: Any) -> None:
+        self.latest[event] = data
         for q in list(self._queues):
-            if q.full():  # a slow dashboard only needs the newest totals
+            if q.full():  # a very slow dashboard drops its oldest event
                 try:
                     q.get_nowait()
                 except asyncio.QueueEmpty:
                     pass
-            q.put_nowait(results)
+            q.put_nowait((event, data))
 
 
 def _fingerprint(results: dict[str, Any]) -> list[Any]:
@@ -120,17 +127,41 @@ async def publish_now(pools: Pools) -> bool:
         return cur.rowcount > 0
 
 
+async def latest_audit_seq(pools: Pools) -> int:
+    async with pools.registry_ro.connection() as conn:
+        cur = await conn.execute("SELECT coalesce(max(seq), 0) AS seq FROM v_audit_log")
+        row = await cur.fetchone()
+        await conn.rollback()
+    return row["seq"]
+
+
 async def publisher_loop(pools: Pools, broadcaster: Broadcaster, interval: float) -> None:
-    """Sends totals in batches, not one vote at a time, so nobody can match a vote to the moment it was cast."""
-    last: list[Any] | None = None
+    """Checks for changes every `interval` seconds and tells the dashboards.
+
+    Totals are sent in batches, not one vote at a time, so nobody can match a
+    vote to the moment it was cast.
+    """
+    last_totals: list[Any] | None = None
+    last_seq: int | None = None
+    last_election: dict[str, Any] | None = None
     while True:
         try:
             await publish_now(pools)
             results = await build_results(pools)
             fp = _fingerprint(results)
-            if fp != last:
-                broadcaster.publish(results)
-                last = fp
+            if fp != last_totals:
+                broadcaster.publish("totals", results)
+                last_totals = fp
+
+            seq = await latest_audit_seq(pools)
+            if seq != last_seq:
+                broadcaster.publish("audit", {"seq": seq})
+                last_seq = seq
+
+            state = await election.get_state(pools.registry)
+            if state != last_election:
+                broadcaster.publish("election", state)
+                last_election = state
         except asyncio.CancelledError:
             raise
         except Exception:

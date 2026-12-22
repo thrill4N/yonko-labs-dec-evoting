@@ -1,3 +1,4 @@
+import { ArrowLeft, CircleAlert } from 'lucide-react';
 import type { Province, RejectionReason } from '../types';
 
 // Plain-language reasons (FR-1.3). The wrong-province message does not say
@@ -29,10 +30,11 @@ export function RejectedScreen({ reason, province, onBack }: { reason: Rejection
   const { title, body } = MESSAGES[reason](province);
   return (
     <div className="card">
-      <span className="alert-icon" aria-hidden="true">!</span>
+      <CircleAlert className="alert-icon" size={56} strokeWidth={2.25} aria-hidden="true" />
       <h1 tabIndex={-1}>{title}</h1>
       <p className="lead">{body}</p>
       <button className="btn primary" type="button" onClick={onBack}>
+        <ArrowLeft size={20} aria-hidden="true" />
         Back to start
       </button>
     </div>

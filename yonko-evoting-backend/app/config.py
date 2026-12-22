@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://localhost:5173,http://localhost:5174"
 
     ballot_token_ttl_seconds: int = Field(default=180, ge=60, le=300)
+    # How long a check-in waits for another terminal using the same ID.
+    checkin_lock_timeout_ms: int = Field(default=5000, ge=100, le=30000)
     terminal_session_hours: int = 12
     analyst_session_hours: int = 8
 

@@ -1,3 +1,4 @@
+import { Lock, LockOpen, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { api, usingMock } from '../api/client';
 import { resetDemo } from '../api/mock';
@@ -68,9 +69,9 @@ export function ElectionControl({ election, onChange }: Props) {
         </div>
       ) : (
         <>
-          {status === 'not_open' && <button type="button" className="btn light" onClick={() => setPending('open')}>Open voting</button>}
-          {status === 'open' && <button type="button" className="btn danger" onClick={() => setPending('close')}>Close voting</button>}
-          {usingMock && <button type="button" className="reset-link" onClick={() => setPending('reset')}>Reset demo</button>}
+          {status === 'not_open' && <button type="button" className="btn light" onClick={() => setPending('open')}><LockOpen size={16} aria-hidden="true" />Open voting</button>}
+          {status === 'open' && <button type="button" className="btn danger" onClick={() => setPending('close')}><Lock size={16} aria-hidden="true" />Close voting</button>}
+          {usingMock && <button type="button" className="reset-link" onClick={() => setPending('reset')}><RotateCcw size={14} aria-hidden="true" />Reset demo</button>}
         </>
       )}
       {error && <p className="election-error" role="alert">{error}</p>}

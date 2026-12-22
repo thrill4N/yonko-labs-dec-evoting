@@ -41,12 +41,12 @@ services:
       timeout: 3s
       retries: 30
 
-  # Creates the tables and loads demo data, then stops.
+  # Creates the tables, loads demo data into an empty database, then stops.
   migrate:
     build: .
     env_file: .env
     environment: *api-env
-    command: ["sh", "-c", "python -m app.migrate && python -m app.seed --demo"]
+    command: ["sh", "-c", "python -m app.migrate && python -m app.seed --demo --only-if-empty"]
     depends_on:
       registry-db: { condition: service_healthy }
       ballot-db: { condition: service_healthy }

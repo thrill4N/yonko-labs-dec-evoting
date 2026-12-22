@@ -161,6 +161,7 @@ def main(argv: list[str] | None = None) -> None:
                     help="PIN for all terminals (default: $TERMINAL_PIN; demo: 1234)")
     ap.add_argument("--reset", action="store_true", help="delete votes, ballots and audit log first")
     ap.add_argument("--yes", action="store_true", help="confirm --reset")
+    ap.add_argument("--only-if-empty", action="store_true", help="do nothing if voters are already loaded")
     args = ap.parse_args(argv)
 
     if not (args.demo or args.voters or args.analysts):
@@ -169,6 +170,11 @@ def main(argv: list[str] | None = None) -> None:
         ap.error("--reset deletes every vote; add --yes to confirm")
 
     settings = get_settings()
+    if args.only_if_empty and not args.reset:
+        with psycopg.connect(settings.registry_database_url) as conn:
+            if conn.execute("SELECT EXISTS (SELECT 1 FROM voter)").fetchone()[0]:
+                print("seed: voters already loaded, nothing to do")
+                return
     voters = demo_voters() if args.demo else []
     analysts = demo_analysts() if args.demo else []
     if args.voters:

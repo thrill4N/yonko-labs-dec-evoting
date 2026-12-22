@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { MapPin, Vote } from 'lucide-react';
 import type { Province } from '../types';
 
 interface Props {
@@ -18,8 +19,9 @@ export function Layout({ province, screenKey, children }: Props) {
   return (
     <div className="terminal">
       <header className="terminal-header">
-        <span className="brand">DEC Voting Terminal</span>
+        <span className="brand"><Vote size={22} aria-hidden="true" />DEC Voting Terminal</span>
         <span className={province ? 'province-chip' : 'province-chip unset'}>
+          <MapPin size={16} aria-hidden="true" />
           Province: {province ?? 'not set'}
         </span>
       </header>

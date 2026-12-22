@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { PARTIES } from '../parties';
@@ -59,10 +60,7 @@ export function ClosedScreen({ closedAt }: { closedAt: string | null }) {
     <div className="wide results">
       <div className="closed-banner">
         <span className="closed-icon" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 26 26">
-            <rect x="5" y="11" width="16" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="2.5" />
-            <path d="M8.5 11 V8 a4.5 4.5 0 0 1 9 0 V11" fill="none" stroke="currentColor" strokeWidth="2.5" />
-          </svg>
+          <Lock size={26} strokeWidth={2.25} />
         </span>
         <div>
           <h1 tabIndex={-1}>The voting period has closed</h1>

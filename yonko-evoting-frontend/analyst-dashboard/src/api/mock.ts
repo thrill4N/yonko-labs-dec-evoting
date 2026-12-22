@@ -105,14 +105,22 @@ export const mockApi: DashboardApi = {
   async results() {
     return delay(snapshot());
   },
-  subscribe(onUpdate, onStatus) {
-    onStatus(true);
-    const t = setInterval(() => {
-      if (castRandomVote()) onUpdate(snapshot());
-    }, 2500);
+  subscribe(h) {
+    h.status?.(true);
+    const push = () => {
+      h.totals?.(snapshot());
+      h.audit?.();
+      h.election?.(stateOf(readStore()));
+    };
+    // Only the totals listener simulates votes, so several listeners don't vote twice.
+    const t = h.totals
+      ? setInterval(() => {
+          if (castRandomVote()) push();
+        }, 2500)
+      : undefined;
     // Votes cast on a voter-portal tab, or a status change from another tab.
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORE_KEY) onUpdate(snapshot());
+      if (e.key === STORE_KEY) push();
     };
     window.addEventListener('storage', onStorage);
     return () => {
