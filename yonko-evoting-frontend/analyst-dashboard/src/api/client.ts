@@ -1,12 +1,24 @@
-import type { Analyst, AuditReport, ElectionState, LoginResult, Results } from '../types';
-import { mockApi } from './mock';
+import type {
+  Analyst,
+  AuditReport,
+  CastResult,
+  CheckInResult,
+  ElectionState,
+  FinalResults,
+  LoginResult,
+  PartyId,
+  Province,
+  Results,
+  RejectionReason,
+  TerminalSession,
+} from '../domain';
 
 /**
  * Everything the Analyst Dashboard asks of the backend (see README, "API
  * contract"). The session is an HttpOnly cookie set by the server, so this
  * code never sees or stores a token.
  */
-export interface DashboardApi {
+export interface UnifiedApi {
   login(analystId: string, password: string): Promise<LoginResult>;
   logout(): Promise<void>;
   me(): Promise<Analyst | null>;
@@ -20,27 +32,72 @@ export interface DashboardApi {
   openElection(): Promise<ElectionState>;
   /** Analysts only. Final: voting cannot be reopened. Logged in the audit trail. */
   closeElection(): Promise<ElectionState>;
+  setupTerminal(province: Province, pin: string): Promise<TerminalSession>;
+  checkIn(session: TerminalSession, idNumber: string): Promise<CheckInResult>;
+  castBallot(session: TerminalSession, ballotToken: string, party: PartyId): Promise<CastResult>;
+  reportLostToken(session: TerminalSession): Promise<void>;
+  finalResults(): Promise<FinalResults>;
 }
 
 const BASE = import.meta.env.VITE_API_BASE ?? '/api';
+const CSRF_COOKIE_NAME = 'dec_csrf';
+
+function readCsrfCookie(): string | null {
+  if (typeof document === 'undefined') return null;
+  const prefix = `${CSRF_COOKIE_NAME}=`;
+  const match = document.cookie
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(prefix));
+  return match ? decodeURIComponent(match.slice(prefix.length)) : null;
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<{ status: number; data: T }> {
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const headers = new Headers(init?.headers);
+  if (init?.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (method !== 'GET' && method !== 'HEAD') {
+    const csrf = readCsrfCookie();
+    if (csrf && !headers.has('X-CSRF-Token')) {
+      headers.set('X-CSRF-Token', csrf);
+    }
+  }
   const res = await fetch(`${BASE}${path}`, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
     ...init,
+    credentials: 'include',
+    headers,
   });
   const data = (await res.json().catch(() => ({}))) as T;
   return { status: res.status, data };
 }
 
+function errorMessage(data: unknown, fallback: string): string {
+  if (
+    data &&
+    typeof data === 'object' &&
+    'error' in data &&
+    data.error &&
+    typeof data.error === 'object' &&
+    'message' in data.error &&
+    typeof data.error.message === 'string'
+  ) {
+    return data.error.message;
+  }
+  if (data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string') {
+    return data.detail;
+  }
+  return fallback;
+}
+
 async function getOk<T>(path: string): Promise<T> {
   const { status, data } = await request<T>(path);
-  if (status !== 200) throw new Error(`GET ${path} failed (${status})`);
+  if (status !== 200) throw new Error(errorMessage(data, `GET ${path} failed (${status})`));
   return data;
 }
 
-const httpApi: DashboardApi = {
+const httpApi: UnifiedApi = {
   async login(analystId, password) {
     const { status, data } = await request<{ analystId?: string; reason?: string; attemptsLeft?: number }>(
       '/analyst/login',
@@ -87,21 +144,71 @@ const httpApi: DashboardApi = {
   audit: () => getOk<AuditReport>('/audit'),
   async verifyChain() {
     const { status, data } = await request<AuditReport>('/audit/verify', { method: 'POST' });
-    if (status !== 200) throw new Error(`Verify failed (${status})`);
+    if (status !== 200) throw new Error(errorMessage(data, `Verify failed (${status})`));
     return data;
   },
   electionStatus: () => getOk<ElectionState>('/election/status'),
   async openElection() {
     const { status, data } = await request<ElectionState>('/election/open', { method: 'POST' });
-    if (status !== 200) throw new Error(`Open failed (${status})`);
+    if (status !== 200) throw new Error(errorMessage(data, `Open failed (${status})`));
     return data;
   },
   async closeElection() {
     const { status, data } = await request<ElectionState>('/election/close', { method: 'POST' });
-    if (status !== 200) throw new Error(`Close failed (${status})`);
+    if (status !== 200) throw new Error(errorMessage(data, `Close failed (${status})`));
     return data;
+  },
+  async setupTerminal(province, pin) {
+    const { status, data } = await request<{ terminalToken?: string; detail?: string; error?: { message?: string } }>(
+      '/terminal/setup',
+      { method: 'POST', body: JSON.stringify({ province, pin }) },
+    );
+    if (status !== 200 || !data.terminalToken) {
+      throw new Error(errorMessage(data, 'The PIN was not accepted.'));
+    }
+    return { province, terminalToken: data.terminalToken };
+  },
+  async checkIn(session, idNumber) {
+    const { status, data } = await request<{
+      ballotToken?: string;
+      expiresAt?: string;
+      reason?: RejectionReason;
+    }>('/checkin', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.terminalToken}` },
+      body: JSON.stringify({ idNumber }),
+    });
+    if (status === 200 && data.ballotToken && data.expiresAt) {
+      return { ok: true, ballotToken: data.ballotToken, expiresAt: data.expiresAt };
+    }
+    if (data.reason) return { ok: false, reason: data.reason };
+    throw new Error(errorMessage(data, 'Check-in failed unexpectedly.'));
+  },
+  async castBallot(session, ballotToken, party) {
+    try {
+      const { status } = await request<{ recorded?: boolean }>('/ballots', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.terminalToken}` },
+        body: JSON.stringify({ ballotToken, party }),
+      });
+      if (status === 200 || status === 201) return { ok: true };
+      if (status === 410) return { ok: false, kind: 'expired' };
+      if (status >= 500) return { ok: false, kind: 'network' };
+      return { ok: false, kind: 'rejected' };
+    } catch {
+      return { ok: false, kind: 'network' };
+    }
+  },
+  async reportLostToken(session) {
+    await request('/audit/lost-token', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.terminalToken}` },
+      body: JSON.stringify({}),
+    }).catch(() => undefined);
+  },
+  async finalResults() {
+    return getOk<FinalResults>('/results/final');
   },
 };
 
-export const usingMock = import.meta.env.VITE_USE_MOCK !== 'false';
-export const api: DashboardApi = usingMock ? mockApi : httpApi;
+export const api = httpApi;

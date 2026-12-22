@@ -1,6 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
-import { usingMock } from '../api/client';
 import { PROVINCES, type ElectionState } from '../types';
 import { ElectionControl } from './ElectionControl';
 import { useElection } from '../hooks/useElection';
@@ -23,10 +22,11 @@ export function Shell() {
     <div className="shell">
       <aside className="sidebar">
         <div className="logo">
-          DEC Results
-          <span>Analyst dashboard</span>
+          DEC Election System
+          <span>Unified voting and results</span>
         </div>
         <nav aria-label="Main">
+          <NavLink to="/polling">Polling terminal</NavLink>
           <NavLink to="/overview">Overview</NavLink>
           <p className="nav-group">Provinces</p>
           {PROVINCES.map((p) => (
@@ -40,7 +40,6 @@ export function Shell() {
         <div className="sidebar-foot">
           <span className="who">Signed in as {analyst?.analystId}</span>
           <button type="button" className="btn ghost" onClick={handleSignOut}>Sign out</button>
-          {usingMock && <span className="demo">Demo mode: simulated votes</span>}
         </div>
       </aside>
       <main className="content">

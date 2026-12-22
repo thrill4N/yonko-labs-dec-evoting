@@ -1,0 +1,58 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user profile linked to Firebase Auth with strict role isolation between 'voter' and 'analyst'/'admin'. Stores NO voter IDs, NO voter hashes, NO ballots, and NO tally data (all election records reside exclusively in the two isolated Supabase PostgreSQL databases).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "description": "Account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name from Firebase Auth profile."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["voter", "analyst", "admin"],
+          "description": "Access role. Email/password self-registration may only create 'voter'. Only verified Google accounts or the bootstrapped admin may hold 'analyst' or 'admin'."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was first created."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the user's most recent sign-in."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    }
+  },
+  "auth": {
+    "providers": ["password", "google.com"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/User"
+      },
+      "description": "Private profile document readable only by its owner or the bootstrapped admin. Email/password self-created profiles are strictly restricted to role 'voter' and updates cannot escalate role or alter immutable ownership fields."
+    }
+  }
+}

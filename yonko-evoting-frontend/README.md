@@ -45,33 +45,6 @@ Set `VITE_USE_MOCK=false` and `VITE_API_BASE=<backend URL>` in the host's enviro
 
 In development each app runs on its own port (5173 and 5174) and the menu links point there automatically. GitHub Actions (`.github/workflows/frontend.yml`) runs the same combined build on every push that touches this folder.
 
-## Backend (FastAPI)
-
-`api/index.py` is the backend we deploy: Python 3.12, FastAPI, Pydantic and psycopg 3 with plain parameterised SQL. On Vercel it runs as one serverless function at `/api`, on the same domain as both apps, so the analyst cookie never crosses sites. Interactive docs: `/api/docs`.
-
-It follows Katleho's backend (branch `backend-version-1-tests`, folder `yonko-evoting-backend/app/`) section by section: the same setting names, request rules, Ed25519 ballot tokens, role-separated session tokens, audit-chain formula, check-in row lock and analyst lockout. Each section of the file names the module it matches. The differences are only what serverless needs (one short-lived connection per request instead of pools and background loops) and the Supabase codes (`BAL`, `RED`, …) that Nkululeko's tables use.
-
-| Database | Tables | Holds |
-|---|---|---|
-| Registry (Supabase Project A) | `province`, `voter`, `terminal`, `analyst`, `audit_log`, `election_state` | HMAC of each ID (never the ID), has-voted flag, Argon2id-hashed terminal PINs and analyst passwords, hash-chained audit log, open/closed switch |
-| Ballot box (Supabase Project B) | `province`, `party`, `ballot`, `tally` | Ballots with no timestamp and no voter link (unique token nonce), running and published totals |
-
-How a vote flows:
-
-1. **Terminal setup:** the official's PIN is checked against that province's terminal row (Argon2id); the terminal gets a signed session token.
-2. **Check-in** locks the voter's row (`SELECT … FOR UPDATE`, with a lock timeout), checks it, then sets `has_voted = true`. Two terminals sending the same ID at once can't both win. The reply never says which province an ID belongs to, and rejections are logged with province and reason only.
-3. The voter gets an **Ed25519-signed token** holding a random nonce, the province and a 3-minute expiry. Nothing else crosses from the registry to the ballot box.
-4. **Casting** inserts the ballot and adds to the tally in one transaction. Re-sending the same ballot is accepted once; using the token for a different party is refused.
-5. **Analysts** see `published_votes`, copied from `votes` in batches when the dashboard refreshes, so a vote can't be matched to the moment it was cast.
-
-### Set up
-
-1. Run `db/registry_election_state.sql` in Project A's SQL editor.
-2. Load voters, analysts and the 4 province terminals: `ID_HMAC_KEY=… python scripts/seed_db.py hackathon_Data.xlsx --terminal-pin <PIN> > seed.sql`, run `seed.sql` in Project A, then delete it. The dataset and the SQL stay out of git.
-3. Add the variables from `.env.example` to Vercel (Project Settings > Environment Variables).
-
-Run locally: `pip install -r requirements.txt uvicorn`, put the variables in `.env`, then `uvicorn api.index:app --port 8000 --env-file .env` and `npm run dev` in each app with `VITE_USE_MOCK=false`.
-
 ## Opening and closing voting
 
 One election-wide switch, controlled by analysts from the dashboard sidebar (each action asks for confirmation and is written to the audit log):

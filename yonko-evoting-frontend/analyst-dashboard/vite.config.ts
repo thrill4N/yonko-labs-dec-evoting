@@ -1,16 +1,20 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// The Analyst Dashboard runs on port 5174. In development, /api is proxied to
-// the FastAPI backend so the session cookie stays on one origin.
-export default defineConfig({
-  // Served under /analytics/ so both apps can share one deployment link.
-  base: '/analytics/',
-  plugins: [react()],
-  server: {
-    port: 5174,
-    proxy: {
-      '/api': { target: 'http://localhost:8000', changeOrigin: true },
+// One SPA serves both polling and analyst workflows; API and cookie requests
+// share the same origin through this development proxy.
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', '');
+  const proxyTarget = env.VITE_PROXY_TARGET || 'http://localhost:8000';
+  return {
+    base: '/',
+    plugins: [react()],
+    server: {
+      port: 5173,
+      fs: { allow: ['..'] },
+      proxy: {
+        '/api': { target: proxyTarget, changeOrigin: true },
+      },
     },
-  },
+  };
 });

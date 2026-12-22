@@ -1,0 +1,6 @@
+{
+  "name": "Yonko Labs — DEC E-Voting System",
+  "description": "Modular OOP FastAPI backend, dual-database PostgreSQL architecture, and GitHub Actions CI for the Democracy Land Electoral Commission (DEC) E-Voting prototype.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

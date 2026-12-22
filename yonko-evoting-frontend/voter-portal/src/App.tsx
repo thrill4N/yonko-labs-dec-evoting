@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Layout } from './components/Layout';
-import { api, usingMock } from './api/client';
+import { api } from './api/client';
 import type { PartyId, RejectionReason, TerminalSession } from './types';
 import { SetupScreen } from './screens/SetupScreen';
 import { EnterIdScreen } from './screens/EnterIdScreen';
@@ -13,6 +13,7 @@ import { ModeScreen } from './screens/ModeScreen';
 import { NotOpenScreen } from './screens/NotOpenScreen';
 import { ClosedScreen } from './screens/ClosedScreen';
 import { useElection } from './hooks/useElection';
+import './styles.css';
 
 type Screen =
   | { name: 'setup' }
@@ -162,7 +163,6 @@ export default function App() {
   return (
     <Layout province={session?.province ?? null} screenKey={`${JSON.stringify(screen)}|${election?.status}`}>
       {body}
-      {usingMock && <p className="demo-banner">Demo mode: no backend. See README for demo IDs.</p>}
     </Layout>
   );
 }

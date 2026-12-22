@@ -1,0 +1,95 @@
+# Single local application: one React SPA, one FastAPI API, two isolated databases.
+# Local development credentials only. Never reuse them outside this Compose demo.
+
+services:
+  project-a-db:
+    image: postgres:16-alpine
+    container_name: dec-project-a-registry
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: voter_registry
+      POSTGRES_USER: dec_app_a
+      POSTGRES_PASSWORD: local_dev_only_change_me_a
+    ports:
+      - "5433:5432"
+    volumes:
+      - project_a_data:/var/lib/postgresql/data
+      - ./db/project_a/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./db/project_a/002_functions.sql:/docker-entrypoint-initdb.d/002_functions.sql:ro
+      - ./db/project_a/003_seed_reference.sql:/docker-entrypoint-initdb.d/003_seed_reference.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dec_app_a -d voter_registry"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  project-b-db:
+    image: postgres:16-alpine
+    container_name: dec-project-b-ballot-box
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ballot_box
+      POSTGRES_USER: dec_app_b
+      POSTGRES_PASSWORD: local_dev_only_change_me_b
+    ports:
+      - "5434:5432"
+    volumes:
+      - project_b_data:/var/lib/postgresql/data
+      - ./db/project_b/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./db/project_b/002_functions.sql:/docker-entrypoint-initdb.d/002_functions.sql:ro
+      - ./db/project_b/003_seed_reference.sql:/docker-entrypoint-initdb.d/003_seed_reference.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dec_app_b -d ballot_box"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: dec-fastapi-backend
+    restart: unless-stopped
+    depends_on:
+      project-a-db:
+        condition: service_healthy
+      project-b-db:
+        condition: service_healthy
+    environment:
+      APP_ENV: local
+      PROJECT_A_TARGET_LABEL: local-project-a
+      PROJECT_B_TARGET_LABEL: local-project-b
+      PROJECT_A_DATABASE_URL: postgresql://dec_app_a:local_dev_only_change_me_a@project-a-db:5432/voter_registry
+      PROJECT_B_DATABASE_URL: postgresql://dec_app_b:local_dev_only_change_me_b@project-b-db:5432/ballot_box
+      VOTER_HMAC_KEY: local-dev-only-voter-hmac-key-0123456789abcdef0123456789abcdef
+      BALLOT_TOKEN_SIGNING_KEY: local-dev-only-ballot-sign-key-fedcba9876543210fedcba9876543210
+      TERMINAL_TOKEN_SIGNING_KEY: local-dev-only-terminal-sign-key-11223344556677889900aabbccddeeff
+      # Local-demo PIN is 1234. Replace it for any non-demo deployment.
+      OFFICIAL_PIN_HASH: "$$argon2id$$v=19$$m=65536,t=3,p=2$$zL4hql3dRQcaLEOh7a3qhg$$0rW253KszNAuFjM5Yfvzq+R8Hka6BSLILKutz+/JdYA"
+      ALLOWED_ORIGINS: http://localhost:5173
+      COOKIE_SECURE: "false"
+      COOKIE_SAMESITE: lax
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  frontend:
+    build:
+      context: ./yonko-evoting-frontend
+      dockerfile: Dockerfile
+    container_name: dec-unified-frontend
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: backend:8000
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  project_a_data:
+  project_b_data:

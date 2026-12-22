@@ -22,6 +22,7 @@ export function Layout({ province, screenKey, children }: Props) {
         <span className={province ? 'province-chip' : 'province-chip unset'}>
           Province: {province ?? 'not set'}
         </span>
+        <a className="analyst-link" href="/login">Analyst sign-in</a>
       </header>
       <main ref={mainRef} className="terminal-main">
         {children}

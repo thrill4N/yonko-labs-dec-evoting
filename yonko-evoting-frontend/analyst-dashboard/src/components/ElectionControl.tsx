@@ -1,14 +1,12 @@
 import { useState } from 'react';
-import { api, usingMock } from '../api/client';
-import { resetDemo } from '../api/mock';
+import { api } from '../api/client';
 import type { ElectionState } from '../types';
 
-type Pending = 'open' | 'close' | 'reset' | null;
+type Pending = 'open' | 'close' | null;
 
 const CONFIRM: Record<Exclude<Pending, null>, { text: string; button: string }> = {
   open: { text: 'Open voting at every station in all four provinces?', button: 'Open voting' },
   close: { text: 'Close voting at every station? This is final: voting can’t be reopened, and stations will show the results.', button: 'Close voting' },
-  reset: { text: 'Reset the demo? All demo votes are cleared and the election goes back to not opened.', button: 'Reset demo' },
 };
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
@@ -30,14 +28,11 @@ export function ElectionControl({ election, onChange }: Props) {
     setError(null);
     try {
       if (pending === 'open') onChange(await api.openElection());
-      if (pending === 'close') onChange(await api.closeElection());
-      if (pending === 'reset') {
-        resetDemo();
-        onChange(await api.electionStatus());
-      }
+      else onChange(await api.closeElection());
       setPending(null);
     } catch {
       setError('That didn’t go through. Try again.');
+      api.electionStatus().then(onChange).catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -70,7 +65,6 @@ export function ElectionControl({ election, onChange }: Props) {
         <>
           {status === 'not_open' && <button type="button" className="btn light" onClick={() => setPending('open')}>Open voting</button>}
           {status === 'open' && <button type="button" className="btn danger" onClick={() => setPending('close')}>Close voting</button>}
-          {usingMock && <button type="button" className="reset-link" onClick={() => setPending('reset')}>Reset demo</button>}
         </>
       )}
       {error && <p className="election-error" role="alert">{error}</p>}

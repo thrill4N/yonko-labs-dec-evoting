@@ -5,7 +5,3 @@ dist
 *.tsbuildinfo
 .vercel
 .netlify
-__pycache__
-*.pyc
-seed*.sql
-*.xlsx

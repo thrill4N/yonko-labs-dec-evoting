@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { api, usingMock } from '../api/client';
+import { api } from '../api/client';
 import { useAuth } from '../auth';
 
 export function LoginPage() {
@@ -64,8 +64,7 @@ export function LoginPage() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
         <p className="hint">Only registered analysts can view results. Every sign-in is logged.</p>
-        <a className="back-link" href={import.meta.env.VITE_VOTER_URL ?? (import.meta.env.DEV ? 'http://localhost:5173/' : '/')}>← Back to the voting terminal</a>
-        {usingMock && <p className="demo">Demo mode: sign in with AN4829K1 / demo-pass</p>}
+        <a className="back-link" href="/polling">← Back to the polling terminal</a>
       </form>
     </div>
   );

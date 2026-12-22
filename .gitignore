@@ -1,0 +1,72 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Build & runtime outputs
+build/
+dist/
+out/
+coverage/
+server.js
+*.tsbuildinfo
+
+# Environment files & secrets (keep template only)
+.env
+.env.*
+!.env.example
+
+# Sensitive voter / election datasets (never commit raw IDs or spreadsheets)
+voter_data.csv
+voter_data*
+*.csv
+*.tsv
+*.xlsx
+*.xls
+public/**/*.csv
+
+# Local databases, dumps & backups (keep migration files under db/**/*.sql tracked)
+project_a_data/
+project_b_data/
+*.sqlite
+*.sqlite3
+*.db
+*.sql.gz
+*.dump
+*.bak
+
+# Private keys, certificates & service-account credentials
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.secret
+*serviceAccount*.json
+*firebase-adminsdk*.json
+credentials.json
+secrets.json
+
+# Firebase, test & linter caches
+.firebase/
+firebase-debug.log
+firestore-debug.log
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Logs, temp & OS / editor files
+logs/
+*.log
+tmp/
+temp/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

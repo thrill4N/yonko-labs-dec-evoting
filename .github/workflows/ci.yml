@@ -1,0 +1,162 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Cancel superseded runs on the same branch to save runner minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  hygiene:
+    name: Security & Privacy Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Check tracked files, secrets, and forbidden datasets
+        run: python3 scripts/verify_hygiene.py --check-git-tracked
+      - name: Validate local Compose configuration
+        run: docker compose --env-file docker-compose.env.example config --quiet
+
+  voter-import:
+    name: Voter Importer Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.15"
+      - name: Run synthetic CSV validation and transactional import tests
+        run: bun test scripts/voterImport.test.ts
+
+  backend-static:
+    name: Backend Lint, Types & Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install backend + dev tools
+        run: pip install ".[dev]"
+      # Gate correctness and security rules without failing on the repository's existing style debt.
+      - name: Ruff correctness and security checks
+        run: ruff check app tests --select F,S --extend-ignore S101
+      - name: MyPy strict type check
+        run: mypy app
+      - name: Run unit, crypto, importer, concurrency & API contract tests
+        run: pytest -m "not postgres" -v
+
+  backend-postgres:
+    name: Dual-DB Integration & Concurrency Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: backend-static
+    services:
+      project-a-db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: voter_registry
+          POSTGRES_USER: dec_a
+          POSTGRES_PASSWORD: ci_only_password_a
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U dec_a -d voter_registry"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      project-b-db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ballot_box
+          POSTGRES_USER: dec_b
+          POSTGRES_PASSWORD: ci_only_password_b
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U dec_b -d ballot_box"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      PROJECT_A_DATABASE_URL: postgresql://dec_a:ci_only_password_a@127.0.0.1:5433/voter_registry
+      PROJECT_B_DATABASE_URL: postgresql://dec_b:ci_only_password_b@127.0.0.1:5434/ballot_box
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Ensure PostgreSQL client & install Python deps
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          fi
+          pip install -e "backend[dev]"
+      - name: Apply Project A migrations
+        run: |
+          psql "$PROJECT_A_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/project_a/001_schema.sql
+          psql "$PROJECT_A_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/project_a/002_functions.sql
+          psql "$PROJECT_A_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/project_a/003_seed_reference.sql
+      - name: Apply Project B migrations
+        run: |
+          psql "$PROJECT_B_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/project_b/001_schema.sql
+          psql "$PROJECT_B_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/project_b/002_functions.sql
+          psql "$PROJECT_B_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/project_b/003_seed_reference.sql
+      - name: Run dual-database concurrency tests
+        working-directory: backend
+        run: pytest -m postgres -v
+
+  docker-build:
+    name: Build ${{ matrix.image }} Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [hygiene, backend-static, voter-import]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: backend
+            context: ./backend
+          - image: frontend
+            context: ./yonko-evoting-frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
