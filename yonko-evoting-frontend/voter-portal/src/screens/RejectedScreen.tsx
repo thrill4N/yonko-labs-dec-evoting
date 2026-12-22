@@ -11,6 +11,14 @@ const MESSAGES: Record<RejectionReason, (p: Province) => { title: string; body: 
     title: 'This ID has already been used to vote',
     body: 'Each registered voter can vote once. Please speak to the polling official.',
   }),
+  voting_not_open: () => ({
+    title: 'Voting hasn’t opened yet',
+    body: 'Please wait. This station will be ready once the election officials open voting.',
+  }),
+  voting_closed: () => ({
+    title: 'The voting period has closed',
+    body: 'No more votes can be cast. The results will appear on this screen.',
+  }),
   wrong_province: (p) => ({
     title: 'You can’t vote at this terminal',
     body: `This ID is not registered in ${p}. Please vote at a terminal in the province where you are registered.`,
