@@ -45,6 +45,16 @@ Set `VITE_USE_MOCK=false` and `VITE_API_BASE=<backend URL>` in the host's enviro
 
 In development each app runs on its own port (5173 and 5174) and the menu links point there automatically. GitHub Actions (`.github/workflows/frontend.yml`) runs the same combined build on every push that touches this folder.
 
+## Opening and closing voting
+
+One election-wide switch, controlled by analysts from the dashboard sidebar (each action asks for confirmation and is written to the audit log):
+
+- **Not opened yet:** stations can be set up, but Cast vote shows "Voting hasn't opened yet".
+- **Open:** stations in every province accept voters. Results are visible to analysts only.
+- **Closed (final):** every station shows "The voting period has closed" with the final results (votes per party, turnout, winner per province). A voter who already had a ballot on screen can still finish it, because a ballot token issued before closing stays valid until it expires.
+
+Stations check the status every 5 seconds. In demo mode, open the dashboard and a station in two tabs of the same browser: they share the demo data, so opening or closing voting switches the station at once, and votes cast at the station appear in the dashboard. **Reset demo** in the sidebar starts a fresh, unopened election with no votes.
+
 ## Demo inputs (mock mode)
 
 **Voter portal**
@@ -79,6 +89,10 @@ These are demo values only. Never commit the real analyst passwords or voter IDs
 | `POST /checkin` | `{idNumber}` | `200 {ballotToken, expiresAt}` · or `{reason: "not_registered" \| "already_voted" \| "wrong_province"}` |
 | `POST /ballots` | `{ballotToken, party}` | `200/201` recorded · `410` token expired · other = rejected |
 | `POST /audit/lost-token` | `{}` | `204` |
+| `GET /election/status` (no auth) | | `{status: "not_open" \| "open" \| "closed", openedAt, closedAt}` |
+| `GET /results/final` (no auth) | | Same shape as `/results` plus `closedAt`; `403` until voting has closed |
+
+`/checkin` must refuse with `409 {reason: "voting_not_open"}` or `409 {reason: "voting_closed"}` when voting isn't open. `/ballots` must keep accepting a token issued before closing until it expires. Enforce both on the server: the screens follow the switch, but the API is what actually stops late votes.
 
 `party` is one of `red`, `blue`, `gold`, `green`. Re-sending the same `ballotToken` after a network error must be safe: the unique nonce means at most one ballot is stored.
 
@@ -93,8 +107,11 @@ These are demo values only. Never commit the real analyst passwords or voter IDs
 | `GET /results/stream` | SSE; event name `totals`, data = same shape as `/results`. The dashboard falls back to polling every 5 s if the stream drops. |
 | `GET /audit` | `{chain:{intact, entriesChecked, checkedAt, brokenAt?}, reconciliation:[{province, votersMarked, ballots, tallySum}], events:[{time, type, detail}]}` |
 | `POST /audit/verify` | Same shape as `/audit`, after re-walking the hash chain |
+| `GET /election/status` | `{status, openedAt, closedAt}` |
+| `POST /election/open` | Opens voting if it is `not_open`; returns the new status. Audit-logged. |
+| `POST /election/close` | Closes voting if it is `open` (final, cannot reopen); returns the new status. Audit-logged. |
 
-Event `type` values shown with friendly labels: `terminal_setup`, `analyst_login`, `analyst_locked`, `lost_token`, `chain_verified`.
+Event `type` values shown with friendly labels: `terminal_setup`, `analyst_login`, `analyst_locked`, `lost_token`, `chain_verified`, `election_opened`, `election_closed`.
 
 ## Where things live
 
