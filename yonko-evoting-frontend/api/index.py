@@ -61,6 +61,13 @@ def _env(name: str, default: str | None = None) -> str:
 
 
 def _db_url(url: str) -> str:
+    # Copy-paste into a dashboard can add spaces, quotes or invisible characters,
+    # or clip the first letter. Clean those up so the URL is read as a URL.
+    url = "".join(ch for ch in url if ch.isprintable() and not ch.isspace())
+    url = url.strip("\"'")
+    scheme_end = url.find("://")
+    if scheme_end != -1 and url[:scheme_end] not in ("postgresql", "postgres"):
+        url = "postgresql" + url[scheme_end:]
     # Supabase shows the password as [YOUR-PASSWORD]; drop brackets if pasted inside them.
     if ":[" in url and "]@" in url:
         url = url.replace(":[", ":", 1).replace("]@", "@", 1)
