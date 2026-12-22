@@ -9,6 +9,9 @@ const EVENT_LABELS: Record<string, string> = {
   analyst_locked: 'Account locked',
   lost_token: 'Lost ballot token',
   chain_verified: 'Chain verified',
+  election_opened: 'Voting opened',
+  election_closed: 'Voting closed',
+  demo_reset: 'Demo reset',
 };
 
 export function AuditPage() {

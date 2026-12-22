@@ -1,6 +1,7 @@
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useOutletContext, useParams } from 'react-router-dom';
 import { useLiveResults } from '../hooks/useLiveResults';
 import { Kpi, LiveBadge } from '../components/Kpi';
+import type { ShellContext } from '../components/Shell';
 import { PartyBarChart } from '../components/PartyBarChart';
 import { ShareDonut } from '../components/ShareDonut';
 import { leader, partyRows, pct } from '../results';
@@ -9,6 +10,7 @@ import { PROVINCES, type Province } from '../types';
 export function ProvincePage() {
   const { province } = useParams();
   const { results, live, error } = useLiveResults();
+  const { election } = useOutletContext<ShellContext>();
   if (!PROVINCES.includes(province as Province)) return <Navigate to="/overview" replace />;
   if (!results) return <p className="loading">{error ?? 'Loading results…'}</p>;
 
@@ -23,9 +25,9 @@ export function ProvincePage() {
       <header className="page-head">
         <div>
           <h1>{p.province}</h1>
-          <p className="muted">Province results</p>
+          <p className="muted">{election?.status === 'closed' ? 'Final province results' : 'Province results'}</p>
         </div>
-        <LiveBadge live={live} updatedAt={results.updatedAt} />
+        <LiveBadge live={live} updatedAt={results.updatedAt} closedAt={election?.status === 'closed' ? election.closedAt : null} />
       </header>
 
       <section className="kpis" aria-label="Key figures">

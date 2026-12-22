@@ -1,7 +1,8 @@
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useLiveResults } from '../hooks/useLiveResults';
 import { Kpi, LiveBadge } from '../components/Kpi';
+import type { ShellContext } from '../components/Shell';
 import { PartyBarChart } from '../components/PartyBarChart';
 import { ShareDonut } from '../components/ShareDonut';
 import { leader, partyRows, pct, turnout } from '../results';
@@ -9,6 +10,7 @@ import { PARTIES } from '../parties';
 
 export function OverviewPage() {
   const { results, live, error } = useLiveResults();
+  const { election } = useOutletContext<ShellContext>();
   if (!results) return <p className="loading">{error ?? 'Loading results…'}</p>;
 
   const national = partyRows(results.provinces);
@@ -25,17 +27,17 @@ export function OverviewPage() {
     <>
       <header className="page-head">
         <div>
-          <h1>National overview</h1>
-          <p className="muted">All four provinces combined</p>
+          <h1>{election?.status === 'closed' ? 'Final results' : 'National overview'}</h1>
+          <p className="muted">All four provinces combined{election?.status === 'not_open' ? ' · voting hasn’t opened yet' : ''}</p>
         </div>
-        <LiveBadge live={live} updatedAt={results.updatedAt} />
+        <LiveBadge live={live} updatedAt={results.updatedAt} closedAt={election?.status === 'closed' ? election.closedAt : null} />
       </header>
       {error && <p className="error">{error}</p>}
 
       <section className="kpis" aria-label="Key figures">
         <Kpi label="Votes cast" value={t.cast} note={`of ${t.registered} registered`} />
         <Kpi label="Turnout" value={pct(t.rate)} />
-        <Kpi label="Leading party" value={lead ? lead.name : 'Tied'} note={lead ? `${lead.votes} votes · ${pct(lead.share)}` : 'No single leader yet'} />
+        <Kpi label="Leading party" value={lead ? lead.name : 'Tied'} note={lead ? `${lead.votes} votes · ${pct(lead.share)}` : election?.status === 'closed' ? 'Tied for first place' : 'No single leader yet'} />
         <Kpi label="Provinces reporting" value={`${results.provinces.filter((p) => p.votesCast > 0).length} / ${results.provinces.length}`} />
       </section>
 

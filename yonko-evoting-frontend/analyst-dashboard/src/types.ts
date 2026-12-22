@@ -21,6 +21,15 @@ export interface Results {
   updatedAt: string;
 }
 
+/** One election-wide switch. Stations follow it; only analysts can change it. */
+export type ElectionStatus = 'not_open' | 'open' | 'closed';
+
+export interface ElectionState {
+  status: ElectionStatus;
+  openedAt: string | null;
+  closedAt: string | null;
+}
+
 export interface Analyst {
   analystId: string;
 }

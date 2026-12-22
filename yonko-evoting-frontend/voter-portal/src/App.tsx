@@ -10,6 +10,9 @@ import { ConfirmScreen } from './screens/ConfirmScreen';
 import { DoneScreen } from './screens/DoneScreen';
 import { RetryScreen } from './screens/RetryScreen';
 import { ModeScreen } from './screens/ModeScreen';
+import { NotOpenScreen } from './screens/NotOpenScreen';
+import { ClosedScreen } from './screens/ClosedScreen';
+import { useElection } from './hooks/useElection';
 
 type Screen =
   | { name: 'setup' }
@@ -47,6 +50,7 @@ export default function App() {
   const [ballot, setBallot] = useState<Ballot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { election, refresh: refreshElection } = useElection();
 
   // Clears every trace of the last voter and returns to Enter ID.
   const resetForNextVoter = useCallback(() => {
@@ -76,6 +80,7 @@ export default function App() {
         setBallot({ token: result.ballotToken, expiresAt: Date.parse(result.expiresAt) });
         setScreen({ name: 'ballot' });
       } else {
+        if (result.reason === 'voting_closed' || result.reason === 'voting_not_open') refreshElection();
         setScreen({ name: 'rejected', reason: result.reason });
       }
     } catch {
@@ -116,7 +121,7 @@ export default function App() {
       body = <SetupScreen onReady={handleSetup} />;
       break;
     case 'mode':
-      body = <ModeScreen province={session!.province} onCastVotes={resetForNextVoter} />;
+      body = <ModeScreen province={session!.province} status={election?.status ?? null} onCastVotes={resetForNextVoter} />;
       break;
     case 'enterId':
       body = <EnterIdScreen busy={busy} error={error} onSubmit={handleCheckIn} onMenu={() => setScreen({ name: 'mode' })} />;
@@ -145,8 +150,17 @@ export default function App() {
       break;
   }
 
+  // A voter who already has a ballot finishes it: a token issued before closing
+  // stays valid until it expires. Every other screen follows the switch.
+  const finishingBallot = ['ballot', 'confirm', 'retry', 'done'].includes(screen.name);
+  if (election?.status === 'closed' && !finishingBallot) {
+    body = <ClosedScreen closedAt={election.closedAt} />;
+  } else if (election?.status === 'not_open' && screen.name === 'enterId') {
+    body = <NotOpenScreen onMenu={() => setScreen({ name: 'mode' })} />;
+  }
+
   return (
-    <Layout province={session?.province ?? null} screenKey={JSON.stringify(screen)}>
+    <Layout province={session?.province ?? null} screenKey={`${JSON.stringify(screen)}|${election?.status}`}>
       {body}
       {usingMock && <p className="demo-banner">Demo mode: no backend. See README for demo IDs.</p>}
     </Layout>

@@ -1,27 +1,22 @@
-import { PROVINCES, type AuditEvent, type AuditReport, type PartyId, type Results } from '../types';
+import { PROVINCES, type AuditEvent, type AuditReport, type ElectionState, type PartyId, type Results } from '../types';
 import type { DashboardApi } from './client';
+import { PARTY_IDS, REGISTERED_PER_PROVINCE, STORE_KEY, readStore, resetStore, updateStore, type DemoStore } from './mockStore';
 
 /**
  * In-browser stand-in for the backend so the dashboard can be demoed alone.
- * Sign in with AN4829K1 / demo-pass. Three wrong passwords left, then locked.
- * A new vote arrives every 2.5 s until each province reaches its register size.
+ * Sign in with AN4829K1 / demo-pass. Five wrong passwords lock the account.
+ * While voting is open, a simulated vote from "another station" arrives every
+ * 2.5 s. Votes cast on the voter portal in another tab are counted too (see
+ * mockStore.ts). "Reset demo" starts a fresh, unopened election with no votes.
  */
 const DEMO_ID = 'AN4829K1';
 const DEMO_PASSWORD = 'demo-pass';
 const MAX_TRIES = 5;
-const PARTY_IDS: PartyId[] = ['red', 'blue', 'gold', 'green'];
 const WEIGHTS = [0.31, 0.27, 0.18, 0.24];
 
 let signedIn = false;
 let failures = 0;
 
-// Starting totals: some votes already cast in each province.
-const tally: Record<string, Record<PartyId, number>> = {
-  Ballotia: { red: 6, blue: 4, gold: 2, green: 3 },
-  Liberia: { red: 3, blue: 7, gold: 2, green: 2 },
-  Votara: { red: 4, blue: 3, gold: 5, green: 4 },
-  Franchisia: { red: 5, blue: 2, gold: 1, green: 6 },
-};
 const events: AuditEvent[] = [
   { time: iso(-48), type: 'terminal_setup', detail: 'Terminal set to Ballotia' },
   { time: iso(-47), type: 'terminal_setup', detail: 'Terminal set to Liberia' },
@@ -36,13 +31,15 @@ function iso(minutesFromNow: number) {
 }
 const delay = <T,>(v: T, ms = 250) => new Promise<T>((r) => setTimeout(() => r(v), ms));
 const sum = (o: Record<PartyId, number>) => PARTY_IDS.reduce((s, p) => s + o[p], 0);
+const stateOf = ({ status, openedAt, closedAt }: DemoStore): ElectionState => ({ status, openedAt, closedAt });
 
 function snapshot(): Results {
+  const { tally } = readStore();
   return {
     updatedAt: new Date().toISOString(),
     provinces: PROVINCES.map((province) => ({
       province,
-      registered: 25,
+      registered: REGISTERED_PER_PROVINCE,
       votesCast: sum(tally[province]),
       parties: PARTY_IDS.map((party) => ({ party, votes: tally[province][party] })),
     })),
@@ -50,17 +47,22 @@ function snapshot(): Results {
 }
 
 function castRandomVote(): boolean {
-  const open = PROVINCES.filter((p) => sum(tally[p]) < 25);
+  const s = readStore();
+  if (s.status !== 'open') return false;
+  const open = PROVINCES.filter((p) => sum(s.tally[p]) < REGISTERED_PER_PROVINCE);
   if (!open.length) return false;
   const province = open[Math.floor(Math.random() * open.length)];
   let r = Math.random();
   let i = 0;
   while (i < WEIGHTS.length - 1 && r > WEIGHTS[i]) r -= WEIGHTS[i++];
-  tally[province][PARTY_IDS[i]] += 1;
+  updateStore((x) => {
+    x.tally[province][PARTY_IDS[i]] += 1;
+  });
   return true;
 }
 
 function report(): AuditReport {
+  const { tally } = readStore();
   const total = PROVINCES.reduce((s, p) => s + sum(tally[p]), 0);
   return {
     chain: { intact: true, entriesChecked: events.length + total, checkedAt: new Date().toISOString() },
@@ -70,6 +72,12 @@ function report(): AuditReport {
     }),
     events: [...events].reverse(),
   };
+}
+
+/** Demo mode only: a fresh, unopened election with no votes. */
+export function resetDemo() {
+  resetStore();
+  events.push({ time: iso(0), type: 'demo_reset', detail: 'Demo data reset' });
 }
 
 export const mockApi: DashboardApi = {
@@ -102,7 +110,15 @@ export const mockApi: DashboardApi = {
     const t = setInterval(() => {
       if (castRandomVote()) onUpdate(snapshot());
     }, 2500);
-    return () => clearInterval(t);
+    // Votes cast on a voter-portal tab, or a status change from another tab.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORE_KEY) onUpdate(snapshot());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('storage', onStorage);
+    };
   },
   async audit() {
     return delay(report());
@@ -110,5 +126,28 @@ export const mockApi: DashboardApi = {
   async verifyChain() {
     events.push({ time: iso(0), type: 'chain_verified', detail: 'Audit chain verified by analyst' });
     return delay(report(), 600);
+  },
+  async electionStatus() {
+    return stateOf(readStore());
+  },
+  async openElection() {
+    const s = updateStore((x) => {
+      if (x.status === 'not_open') {
+        x.status = 'open';
+        x.openedAt = new Date().toISOString();
+      }
+    });
+    events.push({ time: iso(0), type: 'election_opened', detail: 'Voting opened at all stations' });
+    return delay(stateOf(s), 400);
+  },
+  async closeElection() {
+    const s = updateStore((x) => {
+      if (x.status === 'open') {
+        x.status = 'closed';
+        x.closedAt = new Date().toISOString();
+      }
+    });
+    events.push({ time: iso(0), type: 'election_closed', detail: 'Voting closed at all stations' });
+    return delay(stateOf(s), 400);
   },
 };

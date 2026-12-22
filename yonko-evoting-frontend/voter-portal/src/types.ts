@@ -17,7 +17,27 @@ export interface TerminalSession {
   terminalToken: string;
 }
 
-export type RejectionReason = 'not_registered' | 'already_voted' | 'wrong_province';
+export type RejectionReason = 'not_registered' | 'already_voted' | 'wrong_province' | 'voting_not_open' | 'voting_closed';
+
+/** One election-wide switch, set by an analyst on the dashboard. */
+export type ElectionStatus = 'not_open' | 'open' | 'closed';
+
+export interface ElectionState {
+  status: ElectionStatus;
+  openedAt: string | null;
+  closedAt: string | null;
+}
+
+/** Published by the server only once voting has closed. */
+export interface FinalResults {
+  closedAt: string;
+  provinces: {
+    province: Province;
+    registered: number;
+    votesCast: number;
+    parties: { party: PartyId; votes: number }[];
+  }[];
+}
 
 export type CheckInResult =
   | { ok: true; ballotToken: string; expiresAt: string }

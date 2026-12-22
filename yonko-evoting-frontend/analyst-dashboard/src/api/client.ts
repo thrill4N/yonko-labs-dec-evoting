@@ -1,4 +1,4 @@
-import type { Analyst, AuditReport, LoginResult, Results } from '../types';
+import type { Analyst, AuditReport, ElectionState, LoginResult, Results } from '../types';
 import { mockApi } from './mock';
 
 /**
@@ -15,6 +15,11 @@ export interface DashboardApi {
   subscribe(onUpdate: (r: Results) => void, onStatus: (live: boolean) => void): () => void;
   audit(): Promise<AuditReport>;
   verifyChain(): Promise<AuditReport>;
+  electionStatus(): Promise<ElectionState>;
+  /** Analysts only. Logged in the audit trail. */
+  openElection(): Promise<ElectionState>;
+  /** Analysts only. Final: voting cannot be reopened. Logged in the audit trail. */
+  closeElection(): Promise<ElectionState>;
 }
 
 const BASE = import.meta.env.VITE_API_BASE ?? '/api';
@@ -83,6 +88,17 @@ const httpApi: DashboardApi = {
   async verifyChain() {
     const { status, data } = await request<AuditReport>('/audit/verify', { method: 'POST' });
     if (status !== 200) throw new Error(`Verify failed (${status})`);
+    return data;
+  },
+  electionStatus: () => getOk<ElectionState>('/election/status'),
+  async openElection() {
+    const { status, data } = await request<ElectionState>('/election/open', { method: 'POST' });
+    if (status !== 200) throw new Error(`Open failed (${status})`);
+    return data;
+  },
+  async closeElection() {
+    const { status, data } = await request<ElectionState>('/election/close', { method: 'POST' });
+    if (status !== 200) throw new Error(`Close failed (${status})`);
     return data;
   },
 };
