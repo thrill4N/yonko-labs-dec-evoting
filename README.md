@@ -9,6 +9,15 @@ It consists of two separate web applications backed by one modular API and two p
 - **Voter Portal:** Lets registered citizens verify their ID number and cast a single vote in their registered province.
 - **Election Analytics Dashboard:** Lets authorised DEC analysts monitor live totals, votes per party, and live rankings per province and nationally.
 
+## Live Demo
+
+| What | Link |
+| :--- | :--- |
+| **Polling station (Voter Portal)** | https://yonko-labs-dec-evoting.vercel.app |
+| **Analyst Dashboard** | https://yonko-labs-dec-evoting.vercel.app/analytics/ |
+| **API docs** | https://yonko-labs-dec-evoting.vercel.app/api/docs |
+| **Source code** | https://github.com/thrill4N/yonko-labs-dec-evoting |
+
 ---
 
 ## Team Members
@@ -32,6 +41,8 @@ It consists of two separate web applications backed by one modular API and two p
 | **Database ERD** | PDF | [Database ERD](./docs/database%20erd.drawio.pdf) |
 | **UML Diagram** | JPG | [UML Diagram](./docs/uml.jpg) |
 | **Repository** | Site | [Repository Link](https://github.com/thrill4N/yonko-labs-dec-evoting.git) |
+| **Live App** | Site | [yonko-labs-dec-evoting.vercel.app](https://yonko-labs-dec-evoting.vercel.app) |
+
 ---
 
 ## Technology Stack
@@ -60,3 +71,23 @@ Every technology choice favours **auditability, simplicity, and strict separatio
 - **Voter confidentiality:** Voter IDs are stored as text (preserving leading zeros) and saved only as keyed HMAC hashes. Analyst DB role is read-only and restricted to aggregate totals.
 - **Analyst authentication:** Passwords are hashed with Argon2id, locked after 5 failed attempts, and protected by `HttpOnly`, `Secure` session cookies.
 - **Tamper-evident audit log:** Append-only hash chain recording sign-ins, rejections, terminal province changes, and ballot box checkpoints.
+
+---
+
+## How to Run the App
+
+Use two browser tabs on the live link: one is the **polling station**, the other is the **analyst dashboard**.
+
+1. **Open the link.** Open https://yonko-labs-dec-evoting.vercel.app in one tab and https://yonko-labs-dec-evoting.vercel.app/analytics/ in another.
+2. **Set up a station.** In the first tab, choose a province, enter the official PIN and pick **Cast vote**. The station shows a waiting screen until voting opens.
+3. **Open voting.** In the dashboard tab, sign in with an analyst ID and password and click **Open voting**, then confirm. Within about 5 seconds the station moves to the ID screen.
+4. **Cast a vote.** Enter a 13-digit ID registered in that province, choose a party and confirm. Then try the checks: the same ID again (*already voted*), an ID from another province (*wrong province*) and a made-up number (*not registered*) are all refused.
+5. **Watch and close.** The dashboard's Overview and Province pages update live, and the Audit page shows the logged events and an intact hash chain. Click **Close voting** to end the election: every station then shows the final results.
+
+**Sign-in details:** the official PIN comes from the team. Analyst IDs and passwords, and the voter IDs, come from the hackathon dataset (`Analyst Data` and `Voter Data` sheets). They are not stored in this repository.
+
+**Good to know:**
+- Closing voting is final, so only close it when you have finished testing.
+- 5 wrong passwords lock an analyst ID for 15 minutes; use another analyst ID if that happens.
+
+**Run it on your own computer:** see [`yonko-evoting-frontend/README.md`](./yonko-evoting-frontend/README.md). In short, `cd yonko-evoting-frontend`, `npm run install:all`, `npm run build`, `npm run preview`. Without database settings it runs in **demo mode** with sample data, and the dashboard's **Reset demo** button starts a fresh election.
