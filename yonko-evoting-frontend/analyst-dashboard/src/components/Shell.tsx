@@ -1,11 +1,18 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { usingMock } from '../api/client';
-import { PROVINCES } from '../types';
+import { PROVINCES, type ElectionState } from '../types';
+import { ElectionControl } from './ElectionControl';
+import { useElection } from '../hooks/useElection';
+
+export interface ShellContext {
+  election: ElectionState | null;
+}
 
 export function Shell() {
   const { analyst, signOut } = useAuth();
   const navigate = useNavigate();
+  const { election, setElection } = useElection();
 
   async function handleSignOut() {
     await signOut();
@@ -29,6 +36,7 @@ export function Shell() {
           ))}
           <NavLink to="/audit">Audit &amp; integrity</NavLink>
         </nav>
+        <ElectionControl election={election} onChange={setElection} />
         <div className="sidebar-foot">
           <span className="who">Signed in as {analyst?.analystId}</span>
           <button type="button" className="btn ghost" onClick={handleSignOut}>Sign out</button>
@@ -36,7 +44,7 @@ export function Shell() {
         </div>
       </aside>
       <main className="content">
-        <Outlet />
+        <Outlet context={{ election } satisfies ShellContext} />
       </main>
     </div>
   );
