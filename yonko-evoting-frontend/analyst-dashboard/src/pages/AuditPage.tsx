@@ -5,12 +5,16 @@ import { timeLabel } from '../results';
 
 const EVENT_LABELS: Record<string, string> = {
   terminal_setup: 'Terminal setup',
+  terminal_setup_failed: 'Terminal PIN refused',
+  checkin_rejected: 'Check-in rejected',
   analyst_login: 'Analyst sign-in',
+  analyst_login_failed: 'Failed sign-in',
   analyst_locked: 'Account locked',
   lost_token: 'Lost ballot token',
   chain_verified: 'Chain verified',
   election_opened: 'Voting opened',
   election_closed: 'Voting closed',
+  checkpoint: 'Ballot box checkpoint',
   demo_reset: 'Demo reset',
 };
 

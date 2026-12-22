@@ -1,0 +1,64 @@
+# Runs the API with two separate PostgreSQL databases.
+#   cp .env.example .env   (then add keys from: python -m app.keys)
+#   docker compose up --build
+# API docs: http://localhost:8000/api/docs
+
+x-api-env: &api-env
+  REGISTRY_DATABASE_URL: postgresql://dec:${REGISTRY_DB_PASSWORD:-registry-local}@registry-db:5432/registry
+  BALLOT_DATABASE_URL: postgresql://dec:${BALLOT_DB_PASSWORD:-ballot-local}@ballot-db:5432/ballot
+  REGISTRY_ANALYTICS_DATABASE_URL: postgresql://dec_analytics:${ANALYTICS_DB_PASSWORD:-analytics-local}@registry-db:5432/registry
+  BALLOT_ANALYTICS_DATABASE_URL: postgresql://dec_analytics:${ANALYTICS_DB_PASSWORD:-analytics-local}@ballot-db:5432/ballot
+  ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-analytics-local}
+
+services:
+  # Voters database
+  registry-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: registry
+      POSTGRES_USER: dec
+      POSTGRES_PASSWORD: ${REGISTRY_DB_PASSWORD:-registry-local}
+    ports: ["${REGISTRY_DB_PORT:-5441}:5432"]
+    volumes: [registry-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dec -d registry"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Ballots database
+  ballot-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ballot
+      POSTGRES_USER: dec
+      POSTGRES_PASSWORD: ${BALLOT_DB_PASSWORD:-ballot-local}
+    ports: ["${BALLOT_DB_PORT:-5442}:5432"]
+    volumes: [ballot-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dec -d ballot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Creates the tables and loads demo data, then stops.
+  migrate:
+    build: .
+    env_file: .env
+    environment: *api-env
+    command: ["sh", "-c", "python -m app.migrate && python -m app.seed --demo"]
+    depends_on:
+      registry-db: { condition: service_healthy }
+      ballot-db: { condition: service_healthy }
+
+  api:
+    build: .
+    env_file: .env
+    environment: *api-env
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  registry-data:
+  ballot-data:

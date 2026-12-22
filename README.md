@@ -60,3 +60,14 @@ Every technology choice favours **auditability, simplicity, and strict separatio
 - **Voter confidentiality:** Voter IDs are stored as text (preserving leading zeros) and saved only as keyed HMAC hashes. Analyst DB role is read-only and restricted to aggregate totals.
 - **Analyst authentication:** Passwords are hashed with Argon2id, locked after 5 failed attempts, and protected by `HttpOnly`, `Secure` session cookies.
 - **Tamper-evident audit log:** Append-only hash chain recording sign-ins, rejections, terminal province changes, and ballot box checkpoints.
+
+---
+
+## Running Locally
+
+| Part | Folder | How |
+|---|---|---|
+| **Backend** (FastAPI + 2 × PostgreSQL) | [`yonko-evoting-backend/`](./yonko-evoting-backend) | `cp .env.example .env`, add keys from `python -m app.keys`, then `docker compose up --build`. API docs at `http://localhost:8000/api/docs`. |
+| **Frontends** (Voter Portal + Analyst Dashboard) | [`yonko-evoting-frontend/`](./yonko-evoting-frontend) | `npm run dev` in each app, with `VITE_USE_MOCK=false` to use the backend. |
+
+Demo inputs for the backend (terminal PIN, analyst sign-in, voter IDs) are listed in the [backend README](./yonko-evoting-backend/README.md#demo-data---demo).

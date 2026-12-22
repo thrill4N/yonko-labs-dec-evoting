@@ -1,0 +1,114 @@
+name: BackEndCI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Stop an older run on the same branch when a new commit is pushed.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-tests:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yonko-evoting-backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dec
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: registry
+        ports: ["5441:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dec" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      TEST_ADMIN_URL: postgresql://dec:ci-only@localhost:5441/registry
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: yonko-evoting-backend/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: pytest -q
+
+  frontend-build:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yonko-evoting-frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            yonko-evoting-frontend/voter-portal/package-lock.json
+            yonko-evoting-frontend/analyst-dashboard/package-lock.json
+
+      - name: Install dependencies
+        run: npm run install:all
+
+      # Type-checks and builds both apps, then joins them into one site.
+      - name: Build
+        run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: yonko-evoting-frontend/dist
+
+  end-to-end:
+    name: Docker stack end-to-end
+    runs-on: ubuntu-latest
+    needs: backend-tests
+    defaults:
+      run:
+        working-directory: yonko-evoting-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Create .env with fresh keys
+        run: |
+          grep -v -E '^(ID_HMAC_KEY|BALLOT_SIGNING_KEY|SESSION_SECRET)=' .env.example > .env
+          python - <<'EOF' >> .env
+          import base64, secrets
+          print(f"ID_HMAC_KEY={secrets.token_urlsafe(48)}")
+          print(f"BALLOT_SIGNING_KEY={base64.b64encode(secrets.token_bytes(32)).decode()}")
+          print(f"SESSION_SECRET={secrets.token_urlsafe(48)}")
+          EOF
+
+      - name: Start the stack
+        run: docker compose up -d --build --wait
+
+      - name: Run smoke test
+        run: |
+          pip install httpx
+          python scripts/smoke_test.py http://localhost:8000/api
+
+      - name: Show logs if something failed
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
